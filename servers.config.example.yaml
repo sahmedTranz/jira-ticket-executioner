@@ -1,0 +1,181 @@
+# servers.config.yaml — template
+#
+# Copy this file to `servers.config.yaml` (which IS gitignored) and edit it.
+# This file is the single source of truth for "what database servers exist and
+# which environment they belong to". It does NOT contain credentials — only
+# references to where credentials live.
+#
+# `secret_ref` URI scheme:
+#   env://VAR_NAME                          → reads from process env / .env
+#   azure_vault://<vault-name>/<secret>     → reads from Azure Key Vault
+#   aws_secrets://<region>/<secret-name>    → reads from AWS Secrets Manager
+#
+# Each secret should resolve to a connection string OR a JSON blob shaped like:
+#   {"username": "...", "password": "...", "host": "...", "port": ..., "database": "..."}
+# The db-connection skill handles both shapes.
+
+version: 1
+
+# Global defaults that apply unless an environment overrides them.
+defaults:
+  connection_timeout_seconds: 10
+  command_timeout_seconds: 60
+  prod_dry_run_first: true        # prod always runs EXPLAIN / row-count check first
+  max_rows_affected_data_fix: 1000  # data-fix UPDATE/DELETE blocked if estimate exceeds this
+
+environments:
+
+  # ─── DEV ──────────────────────────────────────────────────────────────────
+  dev:
+    require_approval: true        # per your config: even dev requires approval
+    allow_destructive_ddl: true   # DROP, TRUNCATE allowed in dev
+    servers:
+
+      - id: dev-azure-sql-orders
+        type: azure_sql
+        host: dev-sqlserver-01.database.windows.net
+        port: 1433
+        databases: [orders, billing]
+        auth_mode: sql_password    # sql_password | entra_token | managed_identity
+        secret_ref: env://DEV_AZURE_SQL_ORDERS_DSN
+
+      - id: dev-azure-pg-identity
+        type: azure_postgres
+        host: dev-pg-identity.postgres.database.azure.com
+        port: 5432
+        databases: [identity, sessions]
+        auth_mode: password        # password | entra_token
+        secret_ref: env://DEV_AZURE_PG_IDENTITY_DSN
+
+      - id: dev-aws-rds-billing
+        type: aws_rds_sql
+        host: dev-billing.xxxxxxxx.us-east-1.rds.amazonaws.com
+        port: 1433
+        databases: [billing]
+        auth_mode: sql_password    # sql_password | iam
+        secret_ref: env://DEV_AWS_RDS_BILLING_DSN
+
+      - id: dev-aurora-analytics
+        type: aws_aurora_postgres
+        host: dev-aurora-analytics.cluster-xxxxxxxx.us-east-1.rds.amazonaws.com
+        port: 5432
+        databases: [analytics, events]
+        auth_mode: password        # password | iam
+        secret_ref: env://DEV_AURORA_ANALYTICS_DSN
+
+  # ─── QA ───────────────────────────────────────────────────────────────────
+  qa:
+    require_approval: true
+    allow_destructive_ddl: false  # no DROP/TRUNCATE in QA
+    servers:
+
+      - id: qa-azure-sql-orders
+        type: azure_sql
+        host: qa-sqlserver-01.database.windows.net
+        port: 1433
+        databases: [orders, billing]
+        auth_mode: entra_token
+        secret_ref: azure_vault://qa-kv-eastus/qa-azure-sql-orders
+
+      - id: qa-azure-pg-identity
+        type: azure_postgres
+        host: qa-pg-identity.postgres.database.azure.com
+        port: 5432
+        databases: [identity, sessions]
+        auth_mode: entra_token
+        secret_ref: azure_vault://qa-kv-eastus/qa-azure-pg-identity
+
+      - id: qa-aws-rds-billing
+        type: aws_rds_sql
+        host: qa-billing.xxxxxxxx.us-east-1.rds.amazonaws.com
+        port: 1433
+        databases: [billing]
+        auth_mode: iam
+        secret_ref: aws_secrets://us-east-1/qa/aws-rds-billing
+
+      - id: qa-aurora-analytics
+        type: aws_aurora_postgres
+        host: qa-aurora-analytics.cluster-xxxxxxxx.us-east-1.rds.amazonaws.com
+        port: 5432
+        databases: [analytics, events]
+        auth_mode: iam
+        secret_ref: aws_secrets://us-east-1/qa/aurora-analytics
+
+  # ─── PROD ─────────────────────────────────────────────────────────────────
+  prod:
+    require_approval: true        # explicit, never auto in prod
+    allow_destructive_ddl: false  # DROP/TRUNCATE require a separate change-mgmt process
+    require_dual_approval_for_destructive: true
+    require_backup_before_data_fix: true   # SELECT INTO backup table before UPDATE/DELETE
+    servers:
+
+      - id: prod-azure-sql-orders
+        type: azure_sql
+        host: prod-sqlserver-01.database.windows.net
+        port: 1433
+        databases: [orders, billing]
+        auth_mode: managed_identity   # preferred for prod — no secrets at all
+        secret_ref: azure_vault://prod-kv-eastus/prod-azure-sql-orders
+
+      - id: prod-azure-pg-identity
+        type: azure_postgres
+        host: prod-pg-identity.postgres.database.azure.com
+        port: 5432
+        databases: [identity, sessions]
+        auth_mode: entra_token
+        secret_ref: azure_vault://prod-kv-eastus/prod-azure-pg-identity
+
+      - id: prod-aws-rds-billing
+        type: aws_rds_sql
+        host: prod-billing.xxxxxxxx.us-east-1.rds.amazonaws.com
+        port: 1433
+        databases: [billing]
+        auth_mode: iam
+        secret_ref: aws_secrets://us-east-1/prod/aws-rds-billing
+
+      - id: prod-aurora-analytics
+        type: aws_aurora_postgres
+        host: prod-aurora-analytics.cluster-xxxxxxxx.us-east-1.rds.amazonaws.com
+        port: 5432
+        databases: [analytics, events]
+        auth_mode: iam
+        secret_ref: aws_secrets://us-east-1/prod/aurora-analytics
+
+# ─── Database-to-server routing ─────────────────────────────────────────────
+# When a ticket says "run this against the `orders` DB in prod", this map tells
+# the system which server has it. Same DB name can exist in multiple servers
+# (e.g. `billing` on Azure SQL AND on AWS RDS) — the ticket must disambiguate
+# by naming the server id, OR by adding a `cloud: azure|aws` field to the ticket.
+
+database_routing:
+  orders:
+    dev:  dev-azure-sql-orders
+    qa:   qa-azure-sql-orders
+    prod: prod-azure-sql-orders
+  billing:
+    # billing lives in two places — ticket must specify
+    dev:
+      azure: dev-azure-sql-orders
+      aws:   dev-aws-rds-billing
+    qa:
+      azure: qa-azure-sql-orders
+      aws:   qa-aws-rds-billing
+    prod:
+      azure: prod-azure-sql-orders
+      aws:   prod-aws-rds-billing
+  identity:
+    dev:  dev-azure-pg-identity
+    qa:   qa-azure-pg-identity
+    prod: prod-azure-pg-identity
+  sessions:
+    dev:  dev-azure-pg-identity
+    qa:   qa-azure-pg-identity
+    prod: prod-azure-pg-identity
+  analytics:
+    dev:  dev-aurora-analytics
+    qa:   qa-aurora-analytics
+    prod: prod-aurora-analytics
+  events:
+    dev:  dev-aurora-analytics
+    qa:   qa-aurora-analytics
+    prod: prod-aurora-analytics
