@@ -1,0 +1,13 @@
+id: example--auth-paths-require-security-reviewer
+text: Any change touching src/auth/** requires security-reviewer in the chain before ship.
+scope: src/auth/
+strength: medium
+basis:
+  - ticket: PROJ-0987
+    impact: introduced
+    note: Initial observation — auth ticket shipped without security review caught a CSRF gap.
+  - ticket: PROJ-1234
+    impact: strengthened
+    note: Reviewer caught AC-3 (keyboard accessibility) on a remember-me checkbox; plan missed it.
+created_at: 2026-04-02
+last_updated: 2026-05-20

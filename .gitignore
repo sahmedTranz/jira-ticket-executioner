@@ -1,0 +1,43 @@
+# Secrets
+.env
+.env.*
+!.env.example
+!mcp-configs/example.env
+mcp-configs/mcp-servers.json
+*.token
+*.key
+*.pem
+
+# Server config — the real one is gitignored, the example IS committed
+servers.config.yaml
+!servers.config.example.yaml
+
+# AWS / Azure credential files that might end up here
+.aws/credentials
+.azure/credentials
+azureProfile.json
+
+# Working memory (volatile per-run state)
+memory/working/*
+!memory/working/.gitkeep
+
+# Hook state — local audit log and current approval record. Don't commit.
+.claude/state/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor junk
+.vscode/
+.idea/
+*.swp
+*~
+
+# Node (if you add anything later)
+node_modules/
+
+# Python (if you add anything later)
+__pycache__/
+*.pyc
+.venv/

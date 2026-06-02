@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "jira": {
+      "command": "uvx",
+      "args": ["mcp-atlassian==0.21.0"],
+      "env": {
+        "JIRA_URL": "https://YOUR_ORG.atlassian.net",
+        "JIRA_EMAIL": "your.email@example.com",
+        "JIRA_API_TOKEN": "REPLACE_WITH_TOKEN_FROM_ENV"
+      },
+      "description": "Jira issue tracking — fetch, comment, transition. Used by ticket-researcher and shipper."
+    }
+  },
+  "_notes": [
+    "Do not commit this file with real values. The recommended pattern is to set",
+    "JIRA_URL / JIRA_EMAIL / JIRA_API_TOKEN in your shell environment and remove the",
+    "env block here entirely — the MCP server inherits the environment.",
+    "",
+    "Token: https://id.atlassian.com/manage-profile/security/api-tokens",
+    "Skill reference: skills/jira-integration/SKILL.md"
+  ]
+}
