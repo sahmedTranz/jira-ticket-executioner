@@ -246,3 +246,25 @@ database_routing:
     dev:  dev-aurora-analytics
     qa:   qa-aurora-analytics
     prod: prod-aurora-analytics
+
+# ─── Audit server ───────────────────────────────────────────────────────────
+# Where dba_agent_runs lives. A small dedicated Postgres instance, separate
+# from any business DB. See src/jira_executioner/audit/schema.sql for the
+# migration. Apply with:
+#
+#   jte-audit-migrate
+#
+# The server.auth_mode here should use a role that has INSERT+UPDATE on
+# dba_agent_runs only (see schema.sql for the audit_writer role).
+
+audit_server:
+  server:
+    id: audit-pg
+    type: aws_aurora_postgres   # or azure_postgres — your choice
+    host: audit.cluster-xxxxxxxx.us-east-1.rds.amazonaws.com
+    port: 5432
+    databases: [executioner_audit]
+    auth_mode: iam              # preferred — no password to manage
+    secret_ref: aws_secrets://us-east-1/system/executioner-audit-iam
+  database: executioner_audit
+  table: dba_agent_runs

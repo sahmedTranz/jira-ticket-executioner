@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jira-ticket-executioner"
+version = "0.1.0"
+description = "Runtime layer for the jira-ticket-executioner agentic pipeline"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = [
+    "psycopg[binary]>=3.1",
+    "pyodbc>=5.0",
+    "azure-identity>=1.15",
+    "azure-keyvault-secrets>=4.7",
+    "boto3>=1.34",
+    "sqlglot>=22.0",
+    "slack-sdk>=3.27",
+    "pyyaml>=6.0",
+    "pydantic>=2.6",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "click>=8.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.12",
+    "ruff>=0.3",
+]
+
+[project.scripts]
+jte-audit-migrate = "jira_executioner.audit.migrate:main"
+jte-slack-server  = "jira_executioner.approval.slack:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
